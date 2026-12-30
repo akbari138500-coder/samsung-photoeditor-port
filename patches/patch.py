@@ -183,3 +183,28 @@ for d in smali_dirs:
                 changed += 1
 print(f'patched {changed} smali files; secmedia URIs kept (Gallery-owned): {secmedia}; '
       f'stubs into {dest}')
+
+# TonePlus: liblightbalance needs Samsung-only libOpenCv.camera.samsung.so;
+# wrap loadLibrary so missing native lib disables light-balance, not app.
+for d in smali_dirs:
+    p = os.path.join(root, d, 'com/samsung/android/lb/TonePlus.smali')
+    if os.path.exists(p):
+        t = open(p).read()
+        old = '    invoke-static {v0}, Ljava/lang/System;->loadLibrary(Ljava/lang/String;)V'
+        new = ('    :try_start_lb\n' + old + '\n    :try_end_lb\n'
+               '    .catch Ljava/lang/UnsatisfiedLinkError; {:try_start_lb .. :try_end_lb} :catch_lb\n'
+               '    goto :done_lb\n    :catch_lb\n    move-exception v0\n    :done_lb')
+        if old in t and 'try_start_lb' not in t:
+            open(p, 'w').write(t.replace(old, new)); print('TonePlus loadLibrary wrapped')
+
+# TonePlus native methods -> stubs (liblightbalance unavailable)
+import re as _re
+for d in smali_dirs:
+    p = os.path.join(root, d, 'com/samsung/android/lb/TonePlus.smali')
+    if os.path.exists(p):
+        t = open(p).read()
+        def _stub(m):
+            decl = m.group(1); ret = decl.rsplit(')',1)[1]
+            body = {'V':'return-void','J':'const-wide/16 v0, 0x0\n    return-wide v0','[I':'const/4 v0, 0x0\n    return-object v0'}.get(ret,'const/4 v0, 0x0\n    return v0')
+            return decl.replace(' native ',' ') + '\n    .locals 1\n    ' + body + '\n.end method'
+        open(p,'w').write(_re.sub(r'(\.method [^\n]* native [^\n]+)\n\.end method', _stub, t))
