@@ -206,5 +206,5 @@ for d in smali_dirs:
         def _stub(m):
             decl = m.group(1); ret = decl.rsplit(')',1)[1]
             body = {'V':'return-void','J':'const-wide/16 v0, 0x0\n    return-wide v0','[I':'const/4 v0, 0x0\n    return-object v0'}.get(ret,'const/4 v0, 0x0\n    return v0')
-            return decl.replace(' native ',' ') + '\n    .locals 1\n    ' + body + '\n.end method'
+            return decl.replace(' native ',' ') + '\n    .locals 2\n    ' + body + '\n.end method'
         open(p,'w').write(_re.sub(r'(\.method [^\n]* native [^\n]+)\n\.end method', _stub, t))
